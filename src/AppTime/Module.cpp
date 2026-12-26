@@ -1,16 +1,18 @@
 #include "Module.hpp"
 
-#include <cstdlib>
 #include <inttypes.h>
 #include <string.h>
+
+#include <cstdlib>
+#include <iterator>
 
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_system.h"
 
 #include "freertos/FreeRTOS.h"
-#include "freertos/timers.h"
 #include "freertos/event_groups.h"
+#include "freertos/timers.h"
 
 #include "lwip/inet.h"
 
@@ -22,9 +24,10 @@
 #include "lwip/apps/sntp.h"
 #endif
 
-#include "AppStorage/Interface.hpp"
-#include "AppEventMgr/Interface.hpp"
 #include "AppConfig/Interface.hpp"
+#include "AppEventMgr/Interface.hpp"
+#include "AppStorage/Interface.hpp"
+
 #include "Interface.hpp"
 
 #define TIME_RTC_TRACKING_CYCLE 5  // 5 sec
@@ -55,7 +58,7 @@ std::string _print_time(const timeval& tv) {
     return "(failed to convert)";
   }
   char time_str[30];
-  if (strftime(time_str, 30, "%F %T %Z", &*time_tm) == 0) {
+  if (strftime(time_str, std::size(time_str), "%F %T %Z", &*time_tm) == 0) {
     return "(failed to format)";
   }
   return time_str;
@@ -266,38 +269,51 @@ void _log(void) {
   ESP_LOGI(TAG, "Current time: %s", time_str.c_str());
 }
 
-esp_err_t _set_timezone(const std::string& tz) {
+esp_err_t _set_timezone(const std::string& tz, bool log = true) {
   ESP_LOGD(TAG, "Setting timezone data: %s", tz.c_str());
   if (setenv("TZ", tz.c_str(), 1) != 0) {
     ESP_LOGW(TAG, "Failed to set timezone data");
     return ESP_FAIL;
   }
   tzset();
-  _log();
+  if (log) _log();
   return ESP_OK;
 }
 
 esp_err_t _boot_settimezone(void) {
   auto config = config::get()->time;
   if (!config.timezone.empty()) {
-    ESP_RETURN_ON_ERROR(_set_timezone(config.timezone));
+    ESP_RETURN_ON_ERROR(_set_timezone(config.timezone, false));
   } else {
     ESP_LOGD(TAG, "Timezone is not configured");
-    _log();
   }
   return ESP_OK;
 }
 
+void _time_boot_event(int32_t event_id, void* event_data, void* handler_arg) {
+  (void)event_id;
+  (void)event_data;
+  (void)handler_arg;
+  if (_boot_rebase_time() != ESP_OK) {
+    eventmgr::SetSystemFailed();
+    return;
+  }
+  _log();
+  if (_init_time_task() != ESP_OK) {
+    eventmgr::SetSystemFailed();
+    return;
+  }
+}
+
 esp_err_t _init_time() {
 #ifdef ZW_APPLIANCE_COMPONENT_TIME_RTC_TRACKING
-  rtc_data_ = storage::rtcmem_alloc<BootRecord>();
+  rtc_data_ = ZW_RTCMEM_ALLOC(BootRecord, "time.boot");
   if (!rtc_data_) {
     ESP_LOGE(TAG, "Failed to allocate RTC memory...");
     return ESP_ERR_NO_MEM;
   }
 #endif
 
-  ESP_RETURN_ON_ERROR(_boot_rebase_time());
   ESP_RETURN_ON_ERROR(_boot_settimezone());
 
 // Initialize sub-system state
@@ -308,6 +324,9 @@ esp_err_t _init_time() {
 #ifdef ZW_APPLIANCE_COMPONENT_TIME_SMOOTH_LIMIT
   set_adjtime_correction_limit(ZW_APPLIANCE_COMPONENT_TIME_SMOOTH_LIMIT);
 #endif
+
+  ESP_RETURN_ON_ERROR(eventmgr::system_event_register_handler(
+      ZW_SYSTEM_EVENT_BOOT_COMPLETE, eventmgr::SystemEventHandlerWrapper<TAG, _time_boot_event>));
 
   return ESP_OK;
 }
@@ -374,7 +393,6 @@ esp_err_t RefreshConfig(void) {
 esp_err_t init(void) {
   ESP_LOGD(TAG, "Initializing...");
   ESP_RETURN_ON_ERROR(_init_time());
-  ESP_RETURN_ON_ERROR(_init_time_task());
   return ESP_OK;
 }
 

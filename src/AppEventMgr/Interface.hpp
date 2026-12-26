@@ -3,11 +3,12 @@
 #define APPEVENTMGR_INTERFACE
 
 #include <inttypes.h>
+
 #include <string>
 
-#include "esp_system.h"
-#include "esp_log.h"
 #include "esp_event_base.h"
+#include "esp_log.h"
+#include "esp_system.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
@@ -47,6 +48,7 @@ extern void SetSystemFailed(void);
 #define ZW_SYSTEM_EVENT_NET_STA_IP_REFRESH 5
 #define ZW_SYSTEM_EVENT_TIME_NTP_TRACKING 6
 #define ZW_SYSTEM_EVENT_BOOT_IMAGE_ALT 7
+#define ZW_SYSTEM_EVENT_BOOT_COMPLETE 8
 
 extern esp_err_t system_event_post(int32_t event_id, const void* event_data, size_t data_size);
 

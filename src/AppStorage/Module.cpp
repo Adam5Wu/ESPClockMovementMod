@@ -1,23 +1,23 @@
 #include "Module.hpp"
 
-#include <string>
-#include <vector>
-#include <memory>
-#include <utility>
-
-#include <stdint.h>
-#include <sys/stat.h>
-#include <string.h>
 #include <dirent.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "esp_err.h"
-#include "esp_log.h"
-#include "esp_spi_flash.h"
-#include "esp_partition.h"
-#include "esp_vfs.h"
 #include "esp_littlefs.h"
+#include "esp_log.h"
+#include "esp_partition.h"
+#include "esp_spi_flash.h"
+#include "esp_vfs.h"
 
-#include "FreeRTOS.h"
+#include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
 #include "ZWUtils.hpp"
@@ -102,6 +102,8 @@ esp_err_t init(void) {
 
   return ESP_OK;
 }
+
+esp_err_t rtcmem_alloc_complete(void) { return rtcmem_finalize_layout(); }
 
 esp_err_t remount_system_rw(void) {
   ESP_LOGI(TAG, "Re-mounting system partition read/write...");
