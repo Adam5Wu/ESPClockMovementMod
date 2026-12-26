@@ -1,5 +1,7 @@
 #include "Module.hpp"
 
+#include <inttypes.h>
+
 #include <string>
 
 #include "esp_log.h"
@@ -89,7 +91,7 @@ void _init_clock_task(int32_t event_id, void*, void*) {
       break;
 
     default:
-      ESP_LOGW(TAG, "Unrecognized event %d", event_id);
+      ESP_LOGW(TAG, "Unrecognized event %" PRId32, event_id);
   }
 
   eventmgr::system_event_unregister_handler(
